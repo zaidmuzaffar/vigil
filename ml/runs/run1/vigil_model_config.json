@@ -1,0 +1,47 @@
+{
+  "model_file": "vigil_fall_model.tflite",
+  "sample_rate_hz": 50,
+  "window_samples": 128,
+  "step_samples": 25,
+  "input_shape": [
+    1,
+    128,
+    2
+  ],
+  "features": [
+    "acceleration magnitude in g (m/s^2 / 9.81, gravity included)",
+    "rotation magnitude in rad/s"
+  ],
+  "alarm_threshold": 0.9133,
+  "trained_on": "SisFall, fine-tuned with 9.7 min of Vigil phone recordings",
+  "phone_test_results": [
+    {
+      "model": "Base (SisFall only)",
+      "threshold": 0.989,
+      "falls_caught": "0% of 1",
+      "false_alarms_per_hour": 0.0,
+      "daily_minutes_tested": 1.0,
+      "saved_false_alarms_still_flagged": "3 of 3"
+    },
+    {
+      "model": "Fine-tuned (+ phone data)",
+      "threshold": 0.913,
+      "falls_caught": "0% of 1",
+      "false_alarms_per_hour": 0.0,
+      "daily_minutes_tested": 1.0,
+      "saved_false_alarms_still_flagged": "1 of 3"
+    }
+  ],
+  "sisfall_test_results": [
+    {
+      "model": "Base (SisFall only)",
+      "falls_detected": "98.7%",
+      "false_alarms_on_daily_activities": "1.2%"
+    },
+    {
+      "model": "Fine-tuned (+ phone data)",
+      "falls_detected": "98.9%",
+      "false_alarms_on_daily_activities": "1.3%"
+    }
+  ]
+}

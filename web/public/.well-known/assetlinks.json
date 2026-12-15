@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.zaidmuzaffar.vigil",
+      "sha256_cert_fingerprints": ["4D:15:B1:2E:BB:A3:E7:18:7B:72:85:34:A9:B7:7F:69:EB:0B:DE:4E:26:64:7A:E8:E9:E9:B2:18:3D:5A:4A:28"]
+    }
+  }
+]

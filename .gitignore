@@ -1,0 +1,41 @@
+# Flutter / Dart
+app/.dart_tool/
+app/build/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/.packages
+app/pubspec_overrides.yaml
+app/ios/Pods/
+app/ios/.symlinks/
+app/ios/Flutter/Flutter.framework
+app/ios/Flutter/ephemeral/
+app/ios/Runner.xcworkspace/xcuserdata/
+app/ios/Runner.xcodeproj/xcuserdata/
+app/android/.gradle/
+app/android/local.properties
+app/android/app/debug/
+app/android/app/release/
+app/android/key.properties
+*.jks
+*.keystore
+*.iml
+.idea/
+
+# Firebase config for my own project (create yours with `flutterfire configure`)
+app/lib/firebase_options.dart
+app/android/app/google-services.json
+app/ios/Runner/GoogleService-Info.plist
+app/ios/firebase_app_id_file.json
+web/.firebase/
+.firebaserc
+
+# Python / notebooks
+__pycache__/
+.ipynb_checkpoints/
+ml/data/
+ml/recordings/
+*.zip
+
+# macOS
+.DS_Store
+app/assets/models_old/

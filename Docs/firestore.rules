@@ -1,0 +1,168 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Helpers about one circle (used by the circle and everything inside it).
+    function circleData(circleId) {
+      return get(/databases/$(database)/documents/circles/$(circleId)).data;
+    }
+    function inCircle(circleId) {
+      return request.auth != null && request.auth.uid in circleData(circleId).memberIds;
+    }
+    // The creator, or a member who is an admin with this power.
+    function hasPower(circleId, power) {
+      let c = circleData(circleId);
+      return request.auth != null && (
+        c.ownerId == request.auth.uid
+        || (request.auth.uid in c.memberIds
+            && c.get('admins', {}).get(request.auth.uid, {}).get(power, false) == true)
+      );
+    }
+    // May take someone's location and path out of a circle (when removing them).
+    function canRemoveIn(circleId) {
+      return hasPower(circleId, 'remove') || hasPower(circleId, 'makeAdmin');
+    }
+
+    // Names. Any signed-in user can read a name; you can only write your own.
+    match /users/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Circles, like WhatsApp groups. The creator (ownerId) can do everything.
+    // Admins can do what their powers allow:
+    //   remove (people who are not admins), rename (name and picture), invite, makeAdmin
+    //   (make or change or remove other admins, and remove admins).
+    // Anyone can join with a valid invite, and anyone but the creator can leave.
+    match /circles/{circleId} {
+      function d() { return resource.data; }
+      function n() { return request.resource.data; }
+      function me() { return request.auth.uid; }
+      function changed() { return n().diff(d()).affectedKeys(); }
+      function isOwner() { return d().ownerId == me(); }
+      function power(p) {
+        return me() in d().memberIds && d().get('admins', {}).get(me(), {}).get(p, false) == true;
+      }
+      function removed() { return d().memberIds.toSet().difference(n().memberIds.toSet()); }
+      function added() { return n().memberIds.toSet().difference(d().memberIds.toSet()); }
+      function adminIds() { return d().get('admins', {}).keys(); }
+      function adminsChanged() { return n().get('admins', {}).diff(d().get('admins', {})).affectedKeys(); }
+      function onlyRemoving() {
+        return added().size() == 0 && removed().size() > 0 && !removed().hasAny([d().ownerId]);
+      }
+
+      allow read: if request.auth != null
+        && (circleId == request.auth.uid || request.auth.uid in resource.data.memberIds);
+
+      allow create: if request.auth != null
+        && n().ownerId == me()
+        && n().memberIds == [me()]
+        && !('admins' in n());
+
+      allow update: if request.auth != null && n().ownerId == d().ownerId
+        // The picture is a small JPEG kept as text; keep the circle document small.
+        && (!('photo' in n()) || (n().photo is string && n().photo.size() < 200000))
+        && (
+        isOwner()
+        || (power('rename') && changed().hasOnly(['name', 'photo']))
+        || (power('invite') && changed().hasOnly(['inviteCode']))
+        // Leave: take only yourself out.
+        || (changed().hasOnly(['memberIds']) && onlyRemoving() && removed() == [me()].toSet())
+        // Remove people who are not admins.
+        || (power('remove') && changed().hasOnly(['memberIds']) && onlyRemoving() && !removed().hasAny(adminIds()))
+        // Manage admins (never yourself or the creator), and remove admins.
+        || (power('makeAdmin') && changed().hasOnly(['admins']) && !adminsChanged().hasAny([me(), d().ownerId]))
+        || (power('makeAdmin') && changed().hasOnly(['memberIds', 'admins']) && onlyRemoving()
+            && adminsChanged().difference(removed()).size() == 0)
+        || (power('makeAdmin') && changed().hasOnly(['memberIds']) && onlyRemoving())
+        // Join with a valid, unexpired invite for this circle.
+        || (
+          changed().hasOnly(['memberIds', 'lastJoinCode'])
+          && n().memberIds == d().memberIds.concat([me()])
+          && get(/databases/$(database)/documents/invites/$(n().lastJoinCode)).data.circleId == circleId
+          && get(/databases/$(database)/documents/invites/$(n().lastJoinCode)).data.expiresAt > request.time
+        )
+      );
+
+      allow delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Live locations inside a circle. Read one person at a time, and only by
+    // members that person has not hidden their location from ("hiddenFrom").
+    // Each person writes only their own; the creator or an admin who may
+    // remove people can delete one (when removing someone).
+    match /circles/{circleId}/locations/{uid} {
+      allow get: if inCircle(circleId)
+        && (resource == null || !(request.auth.uid in resource.data.get('hiddenFrom', [])));
+      allow list: if false;
+      allow create, update: if inCircle(circleId) && request.auth.uid == uid;
+      allow delete: if request.auth != null && (request.auth.uid == uid || canRemoveIn(circleId));
+    }
+
+    // Fall and SOS alerts inside a circle. Members can read them; you can only
+    // create alerts as yourself. Members can say they are coming (and update
+    // only their own helper entry: distance, arrived). The person who sent it,
+    // or a member who is with them, can mark it resolved, in their own name.
+    match /circles/{circleId}/alerts/{alertId} {
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+      function onlyOwnHelperEntry() {
+        return !('helpers' in request.resource.data)
+          || request.resource.data.helpers.diff(resource.data.get('helpers', {})).affectedKeys()
+               .hasOnly([request.auth.uid]);
+      }
+
+      allow read: if inCircle(circleId);
+      allow create: if inCircle(circleId) && request.resource.data.uid == request.auth.uid;
+      allow update: if inCircle(circleId) && (
+        (changed().hasOnly(['responders', 'helpers']) && onlyOwnHelperEntry())
+        || (resource.data.uid == request.auth.uid
+            && changed().hasOnly(['status', 'resolvedBy', 'resolvedByUid', 'resolvedAt'])
+            && request.resource.data.status == 'resolved')
+        || (resource.data.status == 'active'
+            && changed().hasOnly(['status', 'resolvedBy', 'resolvedByUid', 'resolvedAt'])
+            && request.resource.data.status == 'resolved'
+            && request.resource.data.resolvedByUid == request.auth.uid)
+      );
+    }
+
+    // Location history: one document per person per day. Members can read a
+    // day of someone's path unless that person hides their location from them.
+    // Each person writes and deletes their own days; the creator or an admin
+    // who may remove people can delete a removed member's days.
+    match /circles/{circleId}/trails/{trailId} {
+      function locationOf(person) {
+        return /databases/$(database)/documents/circles/$(circleId)/locations/$(person);
+      }
+      allow get: if inCircle(circleId)
+        && (resource == null
+            || !exists(locationOf(resource.data.uid))
+            || !(request.auth.uid in get(locationOf(resource.data.uid)).data.get('hiddenFrom', [])));
+      // Lists only of one's own days (cleanup), or by someone removing a member.
+      allow list: if request.auth != null
+        && (resource.data.uid == request.auth.uid || canRemoveIn(circleId));
+      allow create, update: if inCircle(circleId)
+        && request.resource.data.uid == request.auth.uid
+        && trailId.matches(request.auth.uid + '_[0-9]{8}');
+      allow delete: if request.auth != null
+        && (resource.data.uid == request.auth.uid || canRemoveIn(circleId));
+    }
+
+    // Invite codes. Can be looked up by exact code, never listed. Made by the
+    // circle's creator or an admin allowed to invite.
+    match /invites/{code} {
+      allow get: if request.auth != null;
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.resource.data.createdBy == request.auth.uid
+        && hasPower(request.resource.data.circleId, 'invite');
+      allow delete: if request.auth != null && (
+        resource == null
+        || resource.data.get('createdBy', '') == request.auth.uid
+        || hasPower(resource.data.circleId, 'invite')
+      );
+      allow update: if false;
+    }
+  }
+}
