@@ -348,18 +348,39 @@ class AlertService {
     });
   }
 
-  /// A helper who is with the person marks them as safe and ends the alert.
+  /// A helper who is with the person marks them as safe and ends the alert,
+  /// together with its copies in the other circles this helper is in.
   Future<void> markSafeByHelper(CircleAlert alert) async {
     final uid = _uid;
     if (uid == null) return;
     final name = await _myName();
-    await alert.ref.update({
+    final data = {
       'status': 'resolved',
       'resolvedByUid': uid,
       'resolvedBy': name,
       'resolvedAt': FieldValue.serverTimestamp(),
-    });
+    };
+    for (final copy in _copiesOf(alert)) {
+      unawaited(copy.ref.update(data).catchError((Object e) => debugPrint('Closing a copy failed: $e')));
+    }
+    await alert.ref.update(data);
   }
+
+  /// Open alerts from other people, by path, to recognise copies of one alert.
+  final Map<String, CircleAlert> _activeOthers = {};
+
+  /// One SOS or fall goes to each of the sender's circles as its own copy.
+  /// Copies have the same sender and type and were written within seconds.
+  bool _sameSend(CircleAlert a, CircleAlert b) {
+    if (a.ref.path == b.ref.path || a.uid != b.uid || a.type != b.type) return false;
+    final ta = a.createdAt, tb = b.createdAt;
+    if (ta == null || tb == null) return false;
+    return ta.difference(tb).abs() <= const Duration(seconds: 20);
+  }
+
+  /// The other open copies of [alert] that this user can see.
+  List<CircleAlert> _copiesOf(CircleAlert alert) =>
+      [for (final a in _activeOthers.values) if (_sameSend(a, alert)) a];
 
   /// Calls [onAlert] once for each new active alert from someone else, and
   /// [onResolved] when one of those alerts is closed (the person is safe).
@@ -400,6 +421,7 @@ class AlertService {
                   continue;
                 }
                 // It left the "active" list, so it was resolved.
+                _activeOthers.remove(doc.reference.path);
                 _openById.remove(doc.id);
                 _publishOpen();
                 if (_notified.remove(doc.id) && onResolved != null) {
@@ -419,6 +441,14 @@ class AlertService {
                   _myOpenByPath[doc.reference.path] = alert;
                   _publishMine();
                 }
+                continue;
+              }
+              // A copy of an alert already shown from another shared circle: the
+              // user sees and answers it once, not once per circle.
+              final isCopy = _copiesOf(alert).isNotEmpty;
+              _activeOthers[doc.reference.path] = alert;
+              if (isCopy && !_openById.containsKey(doc.id)) {
+                _seen.add(doc.id);
                 continue;
               }
               final recent = age < showOpenFor;
@@ -509,6 +539,7 @@ class AlertService {
     }
     _alertSubs.clear();
     _openById.clear();
+    _activeOthers.clear();
     _helperSeen.clear();
     _cleanedCircles.clear();
     _publishOpen();

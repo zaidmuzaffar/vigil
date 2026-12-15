@@ -9,8 +9,13 @@ It is meant for everyone, not only older adults: a cyclist who crashes, someone 
 > Personal project by **Zaid Muzaffar** (BS Computer Science, COMSATS University Islamabad).
 > Website: https://vigil-7fa6b.web.app · Case study: [`docs/CASE_STUDY.md`](docs/CASE_STUDY.md)
 
-<!-- Screenshots: Home · fall check · alert on another phone · map · circle -->
-<!-- ![Home](docs/screenshots/home.png) ![Fall check](docs/screenshots/fall.png) ![Alert](docs/screenshots/alert.png) ![Map](docs/screenshots/map.png) -->
+| Home | Your circles | SOS sent, helper on the way |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/home.png" width="200"> | <img src="docs/screenshots/circles.png" width="200"> | <img src="docs/screenshots/sos.png" width="200"> |
+| **Alert on a circle member's phone** | **"Are you safe?"** | **A circle** |
+| <img src="docs/screenshots/alert.png" width="200"> | <img src="docs/screenshots/safe.png" width="200"> | <img src="docs/screenshots/circle.png" width="200"> |
+
+<sub>Map backgrounds are blurred to keep the location private.</sub>
 
 ---
 

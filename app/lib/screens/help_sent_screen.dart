@@ -199,8 +199,15 @@ class _HelpSentScreenState extends State<HelpSentScreen> {
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
+  /// "Yes, I'm safe" after a helper marked the user as safe. The helper closed
+  /// the copy of the alert they had open; the copies in the user's other
+  /// circles are closed here too, so no circle is left with an open alert.
   void _close() {
     unawaited(AlarmService.instance.stop());
+    AlertService.instance.resolve([
+      for (final r in _refs)
+        if (_byAlert[r.path]?.active ?? true) r,
+    ]);
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 

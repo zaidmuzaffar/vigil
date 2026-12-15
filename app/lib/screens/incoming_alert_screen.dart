@@ -150,9 +150,14 @@ class _IncomingAlertScreenState extends State<IncomingAlertScreen> with WidgetsB
     final rows = helpers.isNotEmpty
         ? [
             for (final h in helpers)
-              (h.uid == _myUid ? 'You' : h.name, h.statusText, h.arrived),
+              (
+                h.uid == _myUid ? 'You' : h.name,
+                // "You are on the way", "Ali is on the way", "Ali reached them".
+                h.arrived ? h.statusText : '${h.uid == _myUid ? 'are' : 'is'} ${h.statusText}',
+                h.arrived,
+              ),
           ]
-        : [for (final n in a.responders) (n, 'on the way', false)];
+        : [for (final n in a.responders) (n, 'is on the way', false)];
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(
@@ -169,7 +174,7 @@ class _IncomingAlertScreenState extends State<IncomingAlertScreen> with WidgetsB
                     child: Text.rich(
                       TextSpan(children: [
                         TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w800)),
-                        TextSpan(text: '  $status'),
+                        TextSpan(text: ' $status'),
                       ]),
                       style: const TextStyle(color: Colors.white, fontSize: 14),
                     ),
