@@ -8,6 +8,7 @@ It is meant for everyone, not only older adults: a cyclist who crashes, someone 
 
 > Personal project by **Zaid Muzaffar** (BS Computer Science, COMSATS University Islamabad).
 > Website: https://vigil-7fa6b.web.app · Case study: [`docs/CASE_STUDY.md`](docs/CASE_STUDY.md)
+> **How it works (PDF):** [`docs/Vigil_How_It_Works.pdf`](docs/Vigil_How_It_Works.pdf)
 
 | Home | Your circles | SOS sent, helper on the way |
 |:---:|:---:|:---:|
