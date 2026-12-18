@@ -61,7 +61,7 @@ flowchart LR
 * **Realtime backend.** Firestore listeners deliver alerts and locations between phones in about a second.
 * **Security rules do the access control.** Only members read a circle; a person's location is readable one document at a time and not by people they hid it from; admins can only do what their powers allow; joining needs a valid, unexpired invite. See [`docs/firestore.rules`](docs/firestore.rules).
 
-More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+More detail: [`docs/WORKFLOW.md`](docs/WORKFLOW.md) (how it works, step by step, with flow diagrams) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (code and data).
 
 ---
 
